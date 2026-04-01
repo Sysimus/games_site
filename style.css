@@ -1,0 +1,85 @@
+/* --- GLOBAL LAYOUT --- */
+body {
+    background-color: #0f172a;
+    color: #f8fafc;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0;
+    padding: 20px;
+}
+
+#map-container {
+    width: 90%;
+    margin: 20px auto;
+    position: relative;
+    z-index: 1; /* Map stays in the background */
+}
+
+svg {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+/* --- UI PANEL --- */
+.ui-panel {
+    background: #1e293b;
+    padding: 20px;
+    border-radius: 12px;
+    border: 1px solid #334155;
+    position: relative;
+    z-index: 100; /* Buttons stay in the foreground */
+}
+
+button {
+    background: #3b82f6;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button:hover {
+    background: #2563eb;
+}
+
+/* --- TERRITORY STATES --- */
+.country {
+    transition: filter 0.2s, stroke 0.2s;
+    cursor: pointer;
+}
+
+.selected-source {
+    stroke: #ffffff !important;
+    stroke-width: 5px !important;
+    filter: drop-shadow(0 0 10px #fff);
+}
+
+.valid-target {
+    cursor: crosshair;
+    filter: brightness(1.5);
+    stroke: #fb7185;
+    stroke-width: 3px;
+}
+
+.valid-fortify {
+    cursor: alias;
+    filter: brightness(1.2) sepia(0.5) hue-rotate(180deg);
+    stroke: #38bdf8;
+    stroke-width: 3px;
+}
+
+.dimmed {
+    opacity: 0.3;
+    filter: grayscale(0.8);
+}
+
+@keyframes pulse-capture {
+    0% { filter: brightness(2); transform: scale(1.02); }
+    100% { filter: brightness(1); transform: scale(1); }
+}
+
+.captured-animation {
+    animation: pulse-capture 0.5s ease-out;
+}

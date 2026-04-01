@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Isaiah's P2P Strategic Engine</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        :root { --bg: #0f172a; --cell-bg: #1e293b; --text: #f8fafc; --accent: #ff6b6b; --player-o: #38bdf8; }
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+        #status { margin-bottom: 20px; font-size: 1.4rem; color: var(--accent); font-weight: bold; }
+        .board { display: grid; grid-template-columns: repeat(3, 100px); grid-template-rows: repeat(3, 100px); gap: 12px; margin-bottom: 20px; }
+        .cell { background-color: var(--cell-bg); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 2.8rem; font-weight: bold; cursor: pointer; transition: all 0.2s; }
+        .cell.taken { cursor: not-allowed; }
+        .x-mark { color: var(--accent); }
+        .o-mark { color: var(--player-o); }
+        .controls { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+        input { background: #1e293b; border: 1px solid #475569; color: var(--player-o); padding: 10px; border-radius: 8px; width: 200px; text-align: center; font-family: monospace; }
+        button { padding: 12px 24px; background: #334155; border: 1px solid #475569; color: var(--text); cursor: pointer; border-radius: 8px; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+    <h1>P2P Strategic Engine</h1>
+    <div id="status">Initializing Neural Link...</div>
+
+    <div class="board" id="board"></div>
+
+    <div class="controls">
+        <div id="id-display">Your ID: <span id="my-id">...</span></div>
+        <input type="text" id="join-id" placeholder="Enter Friend's ID">
+        <button onclick="connectToPeer()">Connect to Challenger</button>
+        <button onclick="resetBoard()">Reset Local Board</button>
+    </div>
+
+    <script>
+        const boardElement = document.getElementById('board');
+        const statusElement = document.getElementById('status');
+        const myIdDisplay = document.getElementById('my-id');
+        
+        let peer;
+        let conn;
+        let state = Array(9).fill("");
+        let mySymbol = "X"; // Host is X, Guest is O
+        let isMyTurn = true;
+
+        // 1. Initialize Peer with 'T-' Namespace
+        // Generate the 9-digit entropy ID
+        const rawId = Math.floor(100000000 + Math.random() * 900000000).toString();
+        const tictactoeId = "T-" + rawId; // Now it's T-928374829
+
+        peer = new Peer(tictactoeId); 
+
+        peer.on('open', (id) => {
+        myIdDisplay.innerText = id; // This will now display 'T-XXXXXXXXX'
+        statusElement.innerText = "Awaiting Connection...";
+});
+
+        // 2. Updated Connect Function
+        function connectToPeer() {
+            let targetId = document.getElementById('join-id').value.trim();
+            
+            // Safety Check: If the user forgot the 'T-', add it for them
+            if (!targetId.startsWith("T-")) {
+                targetId = "T-" + targetId;
+            }
+
+        conn = peer.connect(targetId);
+        mySymbol = "O";
+        isMyTurn = false;
+        setupDataListeners();
+        statusElement.innerText = "Connected to " + targetId;
+        }
+
+        
+        // 3. Connect to a Peer (Acting as Guest)
+        function connectToPeer() {
+            const targetId = document.getElementById('join-id').value;
+            conn = peer.connect(targetId);
+            mySymbol = "O";
+            isMyTurn = false;
+            setupDataListeners();
+            statusElement.innerText = "Connected! Awaiting Host's Move...";
+        }
+
+        function setupDataListeners() {
+            conn.on('data', (data) => {
+                if (data.type === 'move') {
+                    state = data.state;
+                    isMyTurn = true;
+                    updateUI();
+                    checkGameOver();
+                }
+            });
+        }
+
+        // 4. Game Logic
+        function initBoard() {
+            boardElement.innerHTML = "";
+            state.forEach((val, i) => {
+                const div = document.createElement('div');
+                div.classList.add('cell');
+                if (val !== "") div.classList.add('taken', val === "X" ? 'x-mark' : 'o-mark');
+                div.innerText = val;
+                div.onclick = () => handleMove(i);
+                boardElement.appendChild(div);
+            });
+        }
+
+        function handleMove(index) {
+            if (!conn || !isMyTurn || state[index] !== "") return;
+
+            state[index] = mySymbol;
+            isMyTurn = false;
+            updateUI();
+            
+            // Send the move through the "Pipe"
+            conn.send({ type: 'move', state: state });
+            
+            if (!checkGameOver()) {
+                statusElement.innerText = "Waiting for Challenger...";
+            }
+        }
+
+        function updateUI() {
+            initBoard();
+            if (isMyTurn) statusElement.innerText = `Your Turn (${mySymbol})`;
+        }
+
+        function checkGameOver() {
+            const winLines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            for (let [a,b,c] of winLines) {
+                if (state[a] && state[a] === state[b] && state[a] === state[c]) {
+                    statusElement.innerText = `Victory: ${state[a]} wins!`;
+                    return true;
+                }
+            }
+            if (!state.includes("")) {
+                statusElement.innerText = "Stalemate Detected.";
+                return true;
+            }
+            return false;
+        }
+
+        function resetBoard() {
+            state = Array(9).fill("");
+            updateUI();
+        }
+
+        initBoard();
+    </script>
+</body>
+</html>

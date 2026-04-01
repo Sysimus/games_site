@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>R-Type Strategic Engine</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="state.js"></script>
+    <script src="ui.js"></script>
+    <script src="ai.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+</head>
+<body>
+    <div class="ui-panel">
+        <h1 id="game-status">Lobby Open. Awaiting Command.</h1>
+        <div style="margin-top: 15px; display: flex; gap: 10px;">
+            <button onclick="triggerRandomDistribute()">1. Initialize World</button>
+            <button onclick="nextPhase()" id="phase-btn" style="background: #4ade80; color: #020617;">
+                Next Phase / End Turn
+            </button>
+        </div>
+        <div id="battle-log" style="margin-top:10px; height:60px; overflow-y:auto; font-size:0.8em; color:#94a3b8;"></div>
+    </div>
+
+    <div id="map-container"></div>
+
+    <script>
+        let playerTypes = {
+            "P1": "human",
+            "P2": "ai",
+            "P3": "ai",
+            "P4": "ai",
+            "P5": "ai",
+            "P6": "ai"
+        };
+
+    function triggerRandomDistribute() {
+        console.log("Initializing World with AI opponents...");
+
+        // 1. Ensure territories are distributed among all 6 players
+            let shuffled = [...territoryIds].sort(() => Math.random() - 0.5);
+
+             shuffled.forEach((id, index) => {
+            let owner = riskState.players[index % riskState.players.length];
+            riskState.territories[id] = { 
+                owner: owner, 
+                troops: 1 
+            };
+        });
+
+        // 2. Set the game state
+        riskState.currentPhase = "REINFORCE";
+        riskState.currentPlayerIndex = 0; 
+        
+        calculateStartTurnReinforcements();
+        updateVisuals(); 
+        
+        logBattle("World Partitioned. You are P1. AI has taken other positions.");
+    }
+    // --- SECTION 1: MAP LOADER ---
+    async function loadMap() {
+        try {
+            const response = await fetch('risk.svg?v=' + Date.now());
+            const svgText = await response.text();
+            document.getElementById('map-container').innerHTML = svgText;
+            
+            // CRITICAL: Attach the click listeners to the new SVG elements
+            initEventListeners();
+            console.log("Map Loaded & Listeners Attached.");
+        } catch (err) {
+            console.error("Map failed to load:", err);
+        }
+    }
+
+    function initEventListeners() {
+        territoryIds.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.onclick = () => handleCountryClick(id);
+            }
+        });
+    }
+
+    function handleCountryClick(id) {
+        const player = riskState.players[riskState.currentPlayerIndex];
+        const territory = riskState.territories[id];
+        if (!territory) return;
+
+        if (riskState.currentPhase === "REINFORCE") {
+            if (territory.owner === player && riskState.remainingReinforcements > 0) {
+                territory.troops++;
+                riskState.remainingReinforcements--;
+            }
+        } 
+        else if (riskState.currentPhase === "ATTACK") {
+            // Attack logic here...
+        }
+        
+        updateVisuals();
+    }
+
+    function nextPhase() {
+    const phases = ["REINFORCE", "ATTACK", "FORTIFY"];
+    let currentIndex = phases.indexOf(riskState.currentPhase);
+    
+    riskState.selectedSource = null;
+
+    if (currentIndex < phases.length - 1) {
+        riskState.currentPhase = phases[currentIndex + 1];
+    } else {
+        // Move to the next player in the 6-player array
+        riskState.currentPlayerIndex = (riskState.currentPlayerIndex + 1) % riskState.players.length;
+        riskState.currentPhase = "REINFORCE";
+        calculateStartTurnReinforcements();
+    }
+    
+    const currentPlayer = riskState.players[riskState.currentPlayerIndex];
+    
+    // Trigger AI if the current player is an AI type
+    if (playerTypes[currentPlayer] === "ai") {
+        // Small delay so the human can follow the action
+        setTimeout(() => runAITurn(currentPlayer), 600);
+    }
+
+    updateVisuals();
+}
+
+    function calculateStartTurnReinforcements() {
+        const player = riskState.players[riskState.currentPlayerIndex];
+        const count = Object.values(riskState.territories).filter(t => t.owner === player).length;
+        riskState.remainingReinforcements = Math.max(3, Math.floor(count / 3));
+    }
+
+    // Initialize map on load
+    window.onload = loadMap;
+
+    function resolveBattle(attackerCount, defenderCount) {
+    // Simple logic: higher number of troops has better odds
+    return Math.random() * attackerCount > Math.random() * defenderCount;
+}
+
+function applyBattleResults(sourceId, targetId, attackerWon) {
+    if (attackerWon) {
+        const attacker = riskState.territories[sourceId].owner;
+        riskState.territories[targetId].owner = attacker;
+        riskState.territories[targetId].troops = 1;
+        logBattle(`${attacker} captured ${targetId}!`);
+    } else {
+        riskState.territories[sourceId].troops--;
+        logBattle(`Attack on ${targetId} failed.`);
+    }
+}
+    </script>
+</body>
+</html>
